@@ -18,7 +18,7 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.5.0",
     "music-metadata": "^11.15.0",
-    "ws": "^8.18.0"
+    "ws": "^8.23.0"
   },
   "license": "MIT"
 }
