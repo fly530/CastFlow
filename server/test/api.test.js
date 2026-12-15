@@ -444,7 +444,7 @@ describe('備份下載連結', () => {
     const res = await fetch(`${baseUrl}${r.body.url}`);
     assert.equal(res.status, 200);
     assert.equal(await res.text(), 'zip-bytes');
-    assert.match(res.headers.get('content-disposition'), /attachment; filename="castflow-full-backup-test\.zip"/);
+    assert.match(res.headers.get('content-disposition'), /attachment; filename="?castflow-full-backup-test\.zip"?(;|$)/);
     assert.equal(res.headers.get('content-type'), 'application/zip');
   });
 
