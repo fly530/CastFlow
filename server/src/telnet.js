@@ -12,6 +12,8 @@ export class LiquidsoapClient extends EventEmitter {
     this.port = parseInt(options.port || process.env.LIQUIDSOAP_PORT || '1234', 10);
     this.reconnectInterval = options.reconnectInterval || 3000;
     this.timeout = options.timeout || 5000;
+    // 單一回應的大小上限。超過就丟棄內容並讓該指令失敗 (不斷線)，避免異常回應 (如內嵌封面圖) 吃光記憶體
+    this.maxResponseBytes = options.maxResponseBytes || 1024 * 1024;
 
     this.socket = null;
     this.isConnected = false;
@@ -82,6 +84,27 @@ export class LiquidsoapClient extends EventEmitter {
     // 只看緩衝的尾端：不能對整個緩衝跑 /(.*?)\r?\nEND\r?\n$/s。那個正規表示式沒有 ^ 錨點，
     // 沒收到 END 時是 O(n^2) (80KB 就要 1.6 秒)，遇到內嵌封面圖 (數 MB) 的回應會把事件迴圈鎖死。
     const tailMatch = this.buffer.slice(-16).match(/\r?\nEND\r?\n$/);
+
+    if (this.currentCommand.overflow) {
+      // 已超過上限：只留尾端用來辨識 END，其餘丟棄；等回應收完才讓指令失敗，連線與後續指令不受影響
+      if (tailMatch) {
+        const { reject, command } = this.currentCommand;
+        this.currentCommand = null;
+        this.buffer = '';
+        reject(new Error(`Response too large (> ${this.maxResponseBytes} chars): ${command}`));
+        this._processQueue();
+      } else {
+        this.buffer = this.buffer.slice(-16);
+      }
+      return;
+    }
+
+    if (!tailMatch && this.buffer.length > this.maxResponseBytes) {
+      this.currentCommand.overflow = true;
+      this.buffer = this.buffer.slice(-16);
+      return;
+    }
+
     if (tailMatch) {
       const response = this.buffer.slice(0, this.buffer.length - tailMatch[0].length).trim();
       const { resolve } = this.currentCommand;
@@ -115,6 +138,10 @@ export class LiquidsoapClient extends EventEmitter {
     this.currentCommand.resolve = (res) => {
       clearTimeout(timer);
       origResolve(res);
+    };
+    this.currentCommand.reject = (err) => {
+      clearTimeout(timer);
+      reject(err);
     };
 
     try {

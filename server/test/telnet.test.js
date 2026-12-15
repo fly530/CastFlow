@@ -74,13 +74,29 @@ describe('LiquidsoapClient', () => {
   test('回應很大 (內嵌封面圖數 MB) 時，處理時間要是線性的，不能鎖死事件迴圈', async () => {
     const big = 'title="x"\napic="' + 'A'.repeat(3 * 1024 * 1024) + '"';
     const port = await startFake((cmd, reply) => reply(cmd === 'big' ? big : `echo:${cmd}`));
-    const client = await connectClient(port, { timeout: 15000 });
+    const client = await connectClient(port, { timeout: 15000, maxResponseBytes: 10 * 1024 * 1024 });
     const t = Date.now();
     const res = await client.sendCommand('big');
     const ms = Date.now() - t;
     assert.equal(res.length, big.length);
     assert.ok(ms < 3000, `3MB 回應處理了 ${ms} ms；舊的正規表示式是 O(n^2)，會花數十分鐘`);
     assert.equal(await client.sendCommand('after'), 'echo:after');
+  });
+
+  test('回應超過大小上限：該指令失敗，但不斷線，後續指令照常', async () => {
+    const big = 'apic="' + 'A'.repeat(3 * 1024 * 1024) + '"';
+    const port = await startFake((cmd, reply) => reply(cmd === 'big' ? big : `echo:${cmd}`));
+    const client = await connectClient(port, { timeout: 15000, maxResponseBytes: 64 * 1024 });
+    let disconnected = false;
+    client.on('disconnect', () => { disconnected = true; });
+
+    const [bigResult, after] = await Promise.allSettled([client.sendCommand('big'), client.sendCommand('after')]);
+    assert.equal(bigResult.status, 'rejected');
+    assert.match(bigResult.reason.message, /too large/);
+    assert.equal(after.status, 'fulfilled');
+    assert.equal(after.value, 'echo:after');
+    assert.equal(disconnected, false);
+    assert.ok(client.buffer.length < 64 * 1024, '緩衝不應保留超大回應');
   });
 
   test('逾時後遲到的回應，不能被當成下一個指令的結果', async () => {
