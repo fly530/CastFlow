@@ -17,7 +17,7 @@ name: castflow
 
 services:
   icecast:
-    image: libretime/icecast:2.4.4-alpine
+    image: libretime/icecast:2.5.0-alpine
     container_name: castflow-icecast
     restart: unless-stopped
     expose:
@@ -30,7 +30,7 @@ services:
       - sh
       - -c
       - >-
-        sed 's|<fileserve>|<mount type="default"><charset>UTF-8</charset></mount><fileserve>|'
+        sed 's|<paths>|<mount type="default"><charset>UTF-8</charset></mount><paths>|'
         /etc/icecast.xml > /tmp/icecast.xml && exec icecast -c /tmp/icecast.xml
     environment:
       # libretime/icecast 只認 ICECAST_SOURCE_PASSWORD / ICECAST_RELAY_PASSWORD /
