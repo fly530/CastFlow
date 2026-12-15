@@ -18,7 +18,7 @@ flowchart TD
     end
 
     subgraph StreamingCore [Streaming Core]
-        LS["Liquidsoap v2.2.5\n(Mixing, Smooth Crossfade, Dual Output)"]
+        LS["Liquidsoap v2.4.7\n(Mixing, Smooth Crossfade, Dual Output)"]
         Icecast["Icecast 2.4 (Alpine)\n(MP3 Audio Broadcast Distribution)"]
     end
 

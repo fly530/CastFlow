@@ -11,7 +11,7 @@
 
 ### 廣播引擎底層 (Streaming Engine):
 * **Icecast 2.4**：負責音訊串流分發（輸出 MP3 供 ESP32 / 外部播放器使用）。
-* **Liquidsoap v2.2.5**：核心音訊處理引擎。負責讀取 MP3、動態排程、轉場淡入淡出、打亂歌單、產生 HLS 切片，並將 MP3 串流推給 Icecast。開啟 Telnet 埠供後端 Node.js 控制。
+* **Liquidsoap v2.4.7**：核心音訊處理引擎。負責讀取 MP3、動態排程、轉場淡入淡出、打亂歌單、產生 HLS 切片，並將 MP3 串流推給 Icecast。開啟 Telnet 埠供後端 Node.js 控制。
 * **Nginx HLS**：提供 Web HLS 切片與 CORS 標頭。
 
 ### 後端 API 伺服器 (Backend API):
@@ -31,7 +31,7 @@
 
 ## 3. 技術棧 (Tech Stack)
 * **基礎設施**：Docker Compose（`docker-compose.yml` 單機版、`compose.komodo.yaml` Komodo + Traefik 版），映像由 GitHub Actions 建置並推送至 GHCR。
-* **廣播底層**：`savonet/liquidsoap:v2.2.5` (排程與混音核心), `libretime/icecast:2.5.0-alpine` (MP3 串流廣播分發)。
+* **廣播底層**：`savonet/liquidsoap:v2.4.7` (排程與混音核心), `libretime/icecast:2.5.0-alpine` (MP3 串流廣播分發)。
 * **後端 API**：Node.js (Express), SQLite (better-sqlite3 WAL), WebSocket (`ws`), JWT (`jsonwebtoken`), `music-metadata`。
 * **前端 UI**：React 18, Vite, TailwindCSS, Lucide Icons, HLS.js。
 * **授權**：自研前端與後端採用 MIT 授權開源；底層 GPL 組件於容器邊界隔離。

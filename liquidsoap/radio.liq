@@ -1,5 +1,5 @@
 # ==============================================================================
-# CastFlow - Liquidsoap v2.2.5 廣播排程與混音核心腳本
+# CastFlow - Liquidsoap v2.4.7 廣播排程與混音核心腳本
 # ==============================================================================
 
 # 1. 系統日誌與控制介面設定
@@ -31,7 +31,6 @@ hls_dir      = environment.get(default="/output/hls", "HLS_DIR")
 # 所有業務排程 (權重輪播、整點插播、閉店前倒數、間隔插播) 皆由 SQLite 資料庫
 # 與後端 Node.js AutoDJ 智慧排程器統一決策，並透過 Telnet 推送至此佇列。
 dynamic_queue = request.queue(id="dynamic_queue")
-priority_queue = request.queue(id="priority_queue")
 
 # 3.1 插播佇列 (定時插播 fixed_time / hourly、手動觸發)
 # 必須與 dynamic_queue 分開：dynamic_queue 平常會預先排好 3 首，插播若推到它的尾端，
@@ -48,11 +47,9 @@ mixed_stream = fallback(track_sensitive=true, [priority_queue, dynamic_queue, fa
 
 # 5. 平滑淡入淡出轉場 (crossfade with smooth envelope & anti-clipping)
 faded_stream = crossfade(
-  smart=false,
   duration=3.0,
   fade_in=1.5,
   fade_out=2.5,
-  conservative=true,
   mixed_stream
 )
 
@@ -66,6 +63,12 @@ limited_radio = limit(threshold=-1.0, attack=20.0, release=150.0, normalized_str
 # 確保輸出安全（若暫無音樂自動補靜音，防止廣播程序崩潰）
 final_radio = mksafe(limited_radio)
 
+# 目前播出曲目的元資料 (filename / title / artist / rid ...)
+# 2.4 起 request.on_air 指令已移除，改在最終輸出前記下每個曲目開頭的元資料，
+# 由後端以 radio.now_playing 讀取 (格式同 request.metadata：每行 key="value")。
+now_playing = ref([])
+final_radio.on_metadata(synchronous=true, fun (m) -> now_playing := m)
+
 # 6. 自訂註冊 Telnet 指令 (提供後端管理面板查詢與調用)
 server.register(namespace="radio", description="取得廣播伺服器運作狀態", "status", fun (_) -> "ALIVE")
 # 跳過「目前播出中」的曲目，不論它來自哪一條佇列或保底歌單。
@@ -78,6 +81,13 @@ end)
 # 立即插播 (immediate_fade) 要等它 true 才跳歌，否則跳歌當下 fallback 會先接到下一個來源。
 server.register(namespace="radio", description="插播佇列是否已可播出", "priority_ready", fun (_) ->
   string_of(priority_queue.is_ready())
+)
+def format_meta_line(p) =
+  v = string.replace(pattern="\"", fun (_) -> "'", snd(p))
+  fst(p) ^ "=\"" ^ v ^ "\""
+end
+server.register(namespace="radio", description="目前播出曲目的元資料", "now_playing", fun (_) ->
+  string.concat(separator="\n", list.map(format_meta_line, now_playing()))
 )
 server.register(namespace="radio", description="強制重新載入保底歌單資料夾", "reload_all", fun (_) -> begin
   fallback_stream.reload()
