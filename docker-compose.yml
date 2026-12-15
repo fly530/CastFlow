@@ -15,11 +15,20 @@
 # ==============================================================================
 name: castflow
 
+# 日誌輪替：Docker 預設的 json-file 沒有大小上限，會無限成長 (gateway 每天約 55MB)。
+# 每個容器最多保留 3 個 10MB 的檔案。
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   icecast:
     image: libretime/icecast:2.5.0-alpine
     container_name: castflow-icecast
     restart: unless-stopped
+    logging: *default-logging
     expose:
       - "8000"
     # Icecast 對 MP3 掛載點預設以 ISO-8859-1 處理歌名，中文會整個變成 *（/stream 的
@@ -49,6 +58,7 @@ services:
     image: savonet/liquidsoap:v2.2.5
     container_name: castflow-liquidsoap
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       - icecast
     expose:
@@ -72,6 +82,7 @@ services:
     pull_policy: always
     container_name: castflow-server
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       - liquidsoap
       - icecast
@@ -110,6 +121,7 @@ services:
     pull_policy: always
     container_name: castflow-gateway
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       - server
       - liquidsoap
