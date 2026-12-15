@@ -172,7 +172,8 @@ Liquidsoap：一般輪播進 `dynamic_queue`（預排約 3 首），整點／定
 這確保後台改排程立即生效、不需重載 Liquidsoap。
 
 代價是 **`server` 容器停止時排程會失效**：廣播不會中斷（`dynamic_queue` 為空時自動
-fallback 到 A 歌單隨機播放），但會安靜地退化成只播 A，沒有任何外顯錯誤。
+fallback 到 `/music/fallback_stream` 資料夾隨機播放；這個資料夾不屬於任何歌單，請放 20–30 首歌，
+否則會靜音），但會安靜地退化成只播這個資料夾，沒有任何外顯錯誤。
 建議將 `server` 的 `/health` 納入監控告警。
 
 ---

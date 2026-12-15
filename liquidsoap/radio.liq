@@ -40,7 +40,7 @@ priority_queue = request.queue(id="priority_queue")
 
 # 4. 保底安全音訊源 (Safety Fallback)
 # 當 Node.js 伺服器冷啟動、重啟或佇列短暫為空時自動接管，防止電台斷流空轉。
-fallback_stream = playlist(id="fallback_stream", reload_mode="watch", mode="randomize", "#{music_dir}/A")
+fallback_stream = playlist(id="fallback_stream", reload_mode="watch", mode="randomize", "#{music_dir}/fallback_stream")
 
 # 混合排程：優先播放動態佇列，若隊列為空自動無縫切換至保底音源
 mixed_stream = fallback(track_sensitive=true, [priority_queue, dynamic_queue, fallback_stream])

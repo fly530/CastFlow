@@ -174,8 +174,9 @@ container (`docker compose restart liquidsoap`); until then inserts fall back to
 admin-console schedule edits take effect immediately without reloading Liquidsoap.
 
 The trade-off: **when the `server` container is down, scheduling stops**. Broadcast does not go
-silent (an empty `dynamic_queue` falls back to shuffling playlist A), but it quietly
-degrades to A-only with no visible error. Wire `server`'s `/health` into your alerting.
+silent (an empty `dynamic_queue` falls back to shuffling the `/music/fallback_stream` folder, which
+belongs to no playlist — keep 20–30 tracks in it, otherwise the station goes silent), but it quietly
+degrades to that folder alone with no visible error. Wire `server`'s `/health` into your alerting.
 
 ---
 
