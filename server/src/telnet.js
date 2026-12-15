@@ -78,10 +78,12 @@ export class LiquidsoapClient extends EventEmitter {
   _checkResponse() {
     if (!this.currentCommand) return;
 
-    // Liquidsoap 命令回應以 "END" 結尾
-    const endMatch = this.buffer.match(/(.*?)\r?\nEND\r?\n$/s);
-    if (endMatch) {
-      const response = endMatch[1].trim();
+    // Liquidsoap 命令回應以 "END" 結尾。
+    // 只看緩衝的尾端：不能對整個緩衝跑 /(.*?)\r?\nEND\r?\n$/s。那個正規表示式沒有 ^ 錨點，
+    // 沒收到 END 時是 O(n^2) (80KB 就要 1.6 秒)，遇到內嵌封面圖 (數 MB) 的回應會把事件迴圈鎖死。
+    const tailMatch = this.buffer.slice(-16).match(/\r?\nEND\r?\n$/);
+    if (tailMatch) {
+      const response = this.buffer.slice(0, this.buffer.length - tailMatch[0].length).trim();
       const { resolve } = this.currentCommand;
       this.currentCommand = null;
       this.buffer = '';

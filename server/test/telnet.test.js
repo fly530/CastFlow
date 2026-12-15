@@ -71,6 +71,18 @@ describe('LiquidsoapClient', () => {
     assert.equal(b, 'echo:two');
   });
 
+  test('回應很大 (內嵌封面圖數 MB) 時，處理時間要是線性的，不能鎖死事件迴圈', async () => {
+    const big = 'title="x"\napic="' + 'A'.repeat(3 * 1024 * 1024) + '"';
+    const port = await startFake((cmd, reply) => reply(cmd === 'big' ? big : `echo:${cmd}`));
+    const client = await connectClient(port, { timeout: 15000 });
+    const t = Date.now();
+    const res = await client.sendCommand('big');
+    const ms = Date.now() - t;
+    assert.equal(res.length, big.length);
+    assert.ok(ms < 3000, `3MB 回應處理了 ${ms} ms；舊的正規表示式是 O(n^2)，會花數十分鐘`);
+    assert.equal(await client.sendCommand('after'), 'echo:after');
+  });
+
   test('逾時後遲到的回應，不能被當成下一個指令的結果', async () => {
     let slowReply;
     const port = await startFake((cmd, reply) => {
