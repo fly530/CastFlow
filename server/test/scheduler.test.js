@@ -346,6 +346,46 @@ test('等待播畢插播進優先佇列；立即插播先入隊再切歌', async
   }
 });
 
+test('Liquidsoap 沒有 priority_queue 指令時，插播退回 dynamic_queue 且不切歌', async () => {
+  const commands = [];
+  const originalSend = telnet.liquidsoap.sendCommand;
+  telnet.liquidsoap.sendCommand = async (command) => {
+    commands.push(command);
+    if (command.startsWith('priority_queue.')) return 'ERROR: unknown command, type "help" to get a list of commands.';
+    if (command.startsWith('dynamic_queue.push ')) return '3001';
+    return 'OK';
+  };
+  try {
+    const track = scheduler.getNextTrackFromPlaylist('T1');
+    const rid = await scheduler.pushTrackToLiquidsoap({ track, playlistId: 'T1', reason: 'fixed_time' }, 'immediate_fade');
+    assert.equal(rid, '3001');
+    assert.deepEqual(commands.map((c) => c.split(' ')[0]), ['priority_queue.push', 'dynamic_queue.push']);
+    assert.ok(!commands.includes('radio.skip'), '退回時前面有預排曲目，切歌只會跳到一般曲目');
+  } finally {
+    telnet.liquidsoap.sendCommand = originalSend;
+  }
+});
+
+test('priority_queue 指令不存在時，巡檢不會把錯誤字串當成 rid', async () => {
+  clearSchedules();
+  const commands = [];
+  const originalSend = telnet.liquidsoap.sendCommand;
+  telnet.liquidsoap.sendCommand = async (command) => {
+    commands.push(command);
+    if (command.startsWith('priority_queue.')) return 'ERROR: unknown command, type "help" to get a list of commands.';
+    if (command === 'dynamic_queue.queue') return '';
+    if (command.startsWith('dynamic_queue.push ')) return String(4000 + commands.length);
+    return '';
+  };
+  try {
+    await scheduler.checkAndFeedQueue();
+    assert.ok(!commands.some((c) => c.startsWith('request.metadata')), '錯誤字串不能被當成 rid 去查元資料');
+    assert.ok(commands.filter((c) => c.startsWith('dynamic_queue.push')).length > 0);
+  } finally {
+    telnet.liquidsoap.sendCommand = originalSend;
+  }
+});
+
 test('停用間隔規則後不再累計或排入插播', async () => {
   clearSchedules();
   const rule = db.createSchedule({ playlist_id: 'T1', title: '停用測試', schedule_type: 'interval',

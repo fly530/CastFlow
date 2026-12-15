@@ -43,6 +43,12 @@ function logThrottled(key, message, intervalMs = 60000) {
   console.warn(message);
 }
 
+// Liquidsoap 對不存在的指令回 'ERROR: unknown command, ...'。
+const isUnknownCommand = (res) => /unknown command/i.test(String(res));
+
+// 佇列輸出只認純數字的 rid；指令不存在時的錯誤字串不能被當成 rid 切出來。
+const parseRids = (output) => String(output).replace(/END/g, '').trim().split(/\s+/).filter((t) => /^\d+$/.test(t));
+
 function getLastRunKey(scheduleId) {
   if (lastExecutedFixedTimes.has(scheduleId)) return lastExecutedFixedTimes.get(scheduleId);
   let key = null;
@@ -345,15 +351,27 @@ export async function pushTrackToLiquidsoap(trackPathOrDecision, interruptMode =
     const trackPath = isDecisionObj ? trackPathOrDecision.track.fullPath : trackPathOrDecision;
     const filename = isDecisionObj ? trackPathOrDecision.track.filename : path.basename(trackPath);
     const reason = isDecisionObj ? trackPathOrDecision.reason : 'manual';
-    const queueName = options.queue || (['fixed_time', 'hourly', 'interval', 'manual'].includes(reason)
+    let queueName = options.queue || (['fixed_time', 'hourly', 'interval', 'manual'].includes(reason)
       ? QUEUE.PRIORITY : QUEUE.DYNAMIC);
 
-    const pushCmd = `${queueName}.push ${trackPath}`;
-    const pushRes = await sendTelnetCommand(pushCmd);
+    let pushRes = await sendTelnetCommand(`${queueName}.push ${trackPath}`);
+    let fellBack = false;
+    if (queueName === QUEUE.PRIORITY && isUnknownCommand(pushRes)) {
+      // Liquidsoap 還在跑沒有 priority_queue 的 radio.liq (例如 compose 只更新了 server 映像，
+      // 或腳本重複定義造成佇列被改名)：退回 dynamic_queue，至少插播不會整個消失。
+      logThrottled(
+        'priority-queue-missing',
+        '[Scheduler] Liquidsoap 沒有 priority_queue 指令 (radio.liq 未更新或未重啟)，插播退回 dynamic_queue，會排在預排曲目之後。請重啟 liquidsoap 容器。'
+      );
+      queueName = QUEUE.DYNAMIC;
+      fellBack = true;
+      pushRes = await sendTelnetCommand(`${queueName}.push ${trackPath}`);
+    }
     const rid = pushRes.replace(/END/g, '').trim();
     if (!/^\d+$/.test(rid)) throw new Error(`Invalid request id: ${pushRes}`);
     queuedTrackTypes.set(rid, reason);
-    if (interruptMode === 'immediate_fade') {
+    // 退回 dynamic_queue 時前面還有預排曲目，此時切歌只會跳到一般曲目，反而錯過插播，所以不切。
+    if (interruptMode === 'immediate_fade' && !fellBack) {
       try {
         await sendTelnetCommand('radio.skip');
       } catch (err) {
@@ -417,9 +435,9 @@ async function feedQueueOnce() {
   try {
     // 分別讀取兩條佇列；插播佇列在 Liquidsoap 中優先於一般待播佇列。
     const priorityOutput = await sendTelnetCommand('priority_queue.queue');
-    const priorityRids = priorityOutput.replace(/END/g, '').trim().split(/\s+/).filter(Boolean);
+    const priorityRids = parseRids(priorityOutput);
     const queueOutput = await sendTelnetCommand('dynamic_queue.queue');
-    const currentRids = queueOutput.replace(/END/g, '').trim().split(/\s+/).filter(Boolean);
+    const currentRids = parseRids(queueOutput);
     const allRids = [...priorityRids, ...currentRids];
 
     // 同步 plannedQueue：僅保留仍在 Liquidsoap 待播佇列中的項目
