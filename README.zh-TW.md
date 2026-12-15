@@ -18,7 +18,7 @@ flowchart TD
     end
 
     subgraph StreamingCore [廣播與串流核心]
-        LS["Liquidsoap v2.4.7\n(混音、平滑轉場、雙軌推流)"]
+        LS["Liquidsoap v2.2.5\n(混音、平滑轉場、雙軌推流)"]
         Icecast["Icecast 2.4 (Alpine)\n(MP3 廣播串流分發)"]
     end
 

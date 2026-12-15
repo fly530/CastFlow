@@ -46,7 +46,7 @@ services:
       start_period: 15s
 
   liquidsoap:
-    image: savonet/liquidsoap:v2.4.7
+    image: savonet/liquidsoap:v2.2.5
     container_name: castflow-liquidsoap
     restart: unless-stopped
     depends_on:

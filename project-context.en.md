@@ -11,7 +11,7 @@ Based on a microservice architecture, CastFlow can be operated locally via Docke
 
 ### Audio Engine Core:
 * **Icecast 2.4**: Responsible for audio distribution (MP3 stream output for ESP32 and external players).
-* **Liquidsoap v2.4.7**: Core audio processing engine. Manages MP3 loading, dynamic scheduling, crossfades, playlist shuffling, HLS segment creation, and pushing MP3 streams to Icecast. Exposes a Telnet port for Node.js control.
+* **Liquidsoap v2.2.5**: Core audio processing engine. Manages MP3 loading, dynamic scheduling, crossfades, playlist shuffling, HLS segment creation, and pushing MP3 streams to Icecast. Exposes a Telnet port for Node.js control.
 * **Nginx HLS**: Distributes HLS m3u8 playlists and audio segments with CORS enabled.
 
 ### Backend API Server:
@@ -31,7 +31,7 @@ Based on a microservice architecture, CastFlow can be operated locally via Docke
 
 ## 3. Tech Stack
 * **Infrastructure**: Docker Compose (`docker-compose.yml` for standalone, `compose.komodo.yaml` for Komodo + Traefik); images built by GitHub Actions and published to GHCR.
-* **Streaming Core**: `savonet/liquidsoap:v2.4.7`, `libretime/icecast:2.5.0-alpine`.
+* **Streaming Core**: `savonet/liquidsoap:v2.2.5`, `libretime/icecast:2.5.0-alpine`.
 * **Backend API**: Node.js (Express), SQLite (better-sqlite3 WAL), WebSocket (`ws`), JWT (`jsonwebtoken`), `music-metadata`.
 * **Frontend**: React 18, Vite, TailwindCSS, Lucide Icons, HLS.js.
 * **Licensing**: Custom frontend and backend code is released under the MIT License; GPL components are isolated across container boundaries.

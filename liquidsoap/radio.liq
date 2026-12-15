@@ -1,5 +1,5 @@
 # ==============================================================================
-# CastFlow - Liquidsoap v2.4.7 廣播排程與混音核心腳本
+# CastFlow - Liquidsoap v2.2.5 廣播排程與混音核心腳本
 # ==============================================================================
 
 # 1. 系統日誌與控制介面設定
@@ -67,7 +67,7 @@ final_radio = mksafe(limited_radio)
 # 2.4 起 request.on_air 指令已移除，改在最終輸出前記下每個曲目開頭的元資料，
 # 由後端以 radio.now_playing 讀取 (格式同 request.metadata：每行 key="value")。
 now_playing = ref([])
-final_radio.on_metadata(synchronous=true, fun (m) -> now_playing := m)
+final_radio.on_metadata(fun (m) -> now_playing := m)
 
 # 6. 自訂註冊 Telnet 指令 (提供後端管理面板查詢與調用)
 server.register(namespace="radio", description="取得廣播伺服器運作狀態", "status", fun (_) -> "ALIVE")
