@@ -159,21 +159,7 @@ export class LiquidsoapClient extends EventEmitter {
    */
   async getMetadata() {
     try {
-      // 0. radio.liq 自訂的 radio.now_playing (Liquidsoap 2.4 起 request.on_air 已移除)。
-      //    舊版 radio.liq 沒有這個指令時會回錯誤字串，解析不出欄位就繼續往下備援。
-      try {
-        const nowRes = await this.sendCommand('radio.now_playing');
-        const meta = {};
-        for (const line of nowRes.split(/\r?\n/)) {
-          const match = line.match(/^([^=]+)="(.*)"$/);
-          if (match) meta[match[1]] = match[2];
-        }
-        if (meta.title || meta.filename) return meta;
-      } catch (e) {
-        // 繼續備援
-      }
-
-      // 1. 備援：request.on_air 取得當前精確播出的 Request ID (Liquidsoap 2.2 以前)
+      // 1. 優先查詢 request.on_air 取得當前精確播出的 Request ID
       try {
         const onAirRes = await this.sendCommand('request.on_air');
         const rid = onAirRes.replace(/END/g, '').trim().split(/\s+/)[0];
@@ -196,7 +182,7 @@ export class LiquidsoapClient extends EventEmitter {
         // 繼續備援至輸出端解析
       }
 
-      // 2. 再備援：解析 icecast_mp3.metadata (Liquidsoap 倒數最後一個區塊 --- 1 --- 才是最新曲目)
+      // 2. 備援：解析 icecast_mp3.metadata (Liquidsoap 倒數最後一個區塊 --- 1 --- 才是最新曲目)
       const res = await this.sendCommand('icecast_mp3.metadata');
       const blocks = [];
       let currentBlock = {};

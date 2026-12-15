@@ -82,12 +82,15 @@ end)
 server.register(namespace="radio", description="插播佇列是否已可播出", "priority_ready", fun (_) ->
   string_of(priority_queue.is_ready())
 )
+# 只輸出白名單欄位：串流元資料還含內嵌封面圖 (apic，可達數 MB 的二進位)，
+# 整段回傳會拖垮 Telnet 用戶端。
+now_playing_keys = ["filename", "initial_uri", "title", "artist", "album", "rid", "status", "source"]
 def format_meta_line(p) =
   v = string.replace(pattern="\"", fun (_) -> "'", snd(p))
   fst(p) ^ "=\"" ^ v ^ "\""
 end
-server.register(namespace="radio", description="目前播出曲目的元資料", "now_playing", fun (_) ->
-  string.concat(separator="\n", list.map(format_meta_line, now_playing()))
+server.register(namespace="radio", description="目前播出曲目的元資料 (不含封面圖)", "now_playing", fun (_) ->
+  string.concat(separator="\n", list.map(format_meta_line, list.filter(fun (p) -> list.mem(fst(p), now_playing_keys), now_playing())))
 )
 server.register(namespace="radio", description="強制重新載入保底歌單資料夾", "reload_all", fun (_) -> begin
   fallback_stream.reload()
